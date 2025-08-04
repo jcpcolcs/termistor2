@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Termistor</title>
+    <style>
+        /* Estilos generales del cuerpo de la página */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: #f0f2f5;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        /* Contenedor principal de la aplicación */
+        main {
+            background: #ffffff;
+            padding: 2rem;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 450px;
+        }
+        /* Título principal */
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-top: 0;
+        }
+        /* Estilo para cada sección de la calculadora */
+        .calculator {
+            margin-bottom: 2rem;
+        }
+        .calculator:last-of-type {
+            margin-bottom: 0;
+        }
+        /* Subtítulos de cada sección */
+        h2 {
+            font-size: 1.2rem;
+            color: #555;
+            border-bottom: 2px solid #007bff;
+            padding-bottom: 8px;
+            margin-bottom: 1rem;
+        }
+        /* Grupo de entrada (etiqueta + campo) */
+        .input-group {
+            margin-bottom: 1rem;
+        }
+        /* Etiquetas de los campos de entrada */
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: #444;
+        }
+        /* Campos de entrada numéricos */
+        input[type="number"] {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            font-size: 1rem;
+            box-sizing: border-box;
+        }
+        /* Botones de cálculo */
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        /* Contenedor para mostrar los resultados */
+        .result {
+            margin-top: 1rem;
+            font-size: 1.1rem;
+            font-weight: bold;
+            text-align: center;
+            padding: 15px;
+            background-color: #e9f5ff;
+            border-radius: 5px;
+            min-height: 25px;
+        }
+        /* Contenedor para los rangos de tolerancia */
+        .tolerance-range {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 0.5rem;
+            padding: 10px;
+            background-color: #f8f9fa;
+            border-radius: 5px;
+            font-size: 0.9rem;
+        }
+        .tolerance-range div {
+            width: 50%;
+            text-align: center;
+            color: #555;
+        }
+        .tolerance-range span {
+            font-weight: 600;
+            color: #333;
+        }
+        /* Estilos para los créditos dentro del cuadro principal */
+        .credits {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 2rem;
+            padding-top: 1rem;
+            border-top: 1px solid #e9ecef;
+            font-size: 0.85rem;
+            color: #6c757d;
+        }
+    </style>
+</head>
+<body>
+    <main>
+        <h1>Calculadora de Termistor</h1>
+        <p style="text-align:center; font-size:0.9rem; color:#666;">Aplica Modelos Manizales</p>
+
+        <!-- Calculadora de Resistencia a Temperatura -->
+        <div class="calculator">
+            <h2>Calcular Temperatura desde Resistencia</h2>
+            <div class="input-group">
+                <label for="resistanceInput">Resistencia (kΩ):</label>
+                <input type="number" id="resistanceInput" placeholder="Ej: 5.0">
+            </div>
+            <button id="calculateTempBtn">Calcular Temperatura</button>
+            <div class="result" id="temperatureResult"></div>
+            <div class="tolerance-range" id="tempTolerance" style="display: none;">
+                <div>Mín: <span id="tempMin"></span></div>
+                <div>Máx: <span id="tempMax"></span></div>
+            </div>
+        </div>
+
+        <!-- Calculadora de Temperatura a Resistencia -->
+        <div class="calculator">
+            <h2>Calcular Resistencia desde Temperatura</h2>
+            <div class="input-group">
+                <label for="temperatureInput">Temperatura (°C):</label>
+                <input type="number" id="temperatureInput" placeholder="Ej: 25">
+            </div>
+            <button id="calculateResBtn">Calcular Resistencia</button>
+            <div class="result" id="resistanceResult"></div>
+            <div class="tolerance-range" id="resTolerance" style="display: none;">
+                <div>Mín: <span id="resMin"></span></div>
+                <div>Máx: <span id="resMax"></span></div>
+            </div>
+        </div>
+
+        <div class="credits">
+            <span>ING&CS Andino 2025</span>
+            <span>Ver 1.0</span>
+        </div>
+    </main>
+
+    <script>
+        // --- Coeficientes y Constantes ---
+        const A = 0.0012655008872758465;
+        const B_SH = 0.00023995626432594432; // Steinhart-Hart B
+        const C = 7.317354749897384e-08;
+        const B_BETA = 3970; // Beta Model B
+        const R_REF = 5000;  // Ohms
+        const T_REF_K = 25 + 273.15; // Kelvin
+
+        // --- Datos de la tabla para interpolación ---
+        const T_DATA = [-40, -20, 0, 25, 50, 75, 100, 120];
+        const DT_DATA = [0.67, 0.56, 0.43, 0.23, 0.54, 0.90, 1.31, 1.67]; // Variación de Temperatura
+        const DR_DATA = [4.65, 3.34, 2.21, 1.00, 2.04, 2.95, 3.75, 4.32]; // Variación de Resistencia %
+
+        // --- Elementos del DOM ---
+        const resistanceInput = document.getElementById('resistanceInput');
+        const calculateTempBtn = document.getElementById('calculateTempBtn');
+        const temperatureResult = document.getElementById('temperatureResult');
+        const tempTolerance = document.getElementById('tempTolerance');
+        const tempMin = document.getElementById('tempMin');
+        const tempMax = document.getElementById('tempMax');
+        
+        const temperatureInput = document.getElementById('temperatureInput');
+        const calculateResBtn = document.getElementById('calculateResBtn');
+        const resistanceResult = document.getElementById('resistanceResult');
+        const resTolerance = document.getElementById('resTolerance');
+        const resMin = document.getElementById('resMin');
+        const resMax = document.getElementById('resMax');
+
+        // --- Función de Interpolación Lineal ---
+        function interpolate(x_arr, y_arr, x_val) {
+            if (x_val <= x_arr[0]) return y_arr[0];
+            if (x_val >= x_arr[x_arr.length - 1]) return y_arr[y_arr.length - 1];
+
+            let i = 1;
+            while (x_arr[i] < x_val) i++;
+
+            const x1 = x_arr[i - 1], y1 = y_arr[i - 1];
+            const x2 = x_arr[i], y2 = y_arr[i];
+
+            return y1 + (y2 - y1) * (x_val - x1) / (x2 - x1);
+        }
+
+        // --- Lógica de Cálculo ---
+
+        // 1. Calcular Temperatura y su rango
+        calculateTempBtn.addEventListener('click', () => {
+            const resistanceKohm = parseFloat(resistanceInput.value);
+            if (isNaN(resistanceKohm) || resistanceKohm <= 0) {
+                temperatureResult.textContent = 'Por favor, ingrese un valor de resistencia válido.';
+                tempTolerance.style.display = 'none';
+                return;
+            }
+            
+            const R_Ohm = resistanceKohm * 1000;
+            const logR = Math.log(R_Ohm);
+            const invT = A + (B_SH * logR) + (C * Math.pow(logR, 3));
+            const T_Kelvin = 1 / invT;
+            const T_Celsius = T_Kelvin - 273.15;
+            
+            temperatureResult.textContent = `🌡️ aprox. ${T_Celsius.toFixed(1)} °C`;
+
+            // Calcular y mostrar rango de tolerancia
+            const dT = interpolate(T_DATA, DT_DATA, T_Celsius);
+            tempMin.textContent = `${(T_Celsius - dT).toFixed(1)} °C`;
+            tempMax.textContent = `${(T_Celsius + dT).toFixed(1)} °C`;
+            tempTolerance.style.display = 'flex';
+        });
+
+        // 2. Calcular Resistencia y su rango
+        calculateResBtn.addEventListener('click', () => {
+            const tempCelsius = parseFloat(temperatureInput.value);
+            if (isNaN(tempCelsius)) {
+                resistanceResult.textContent = 'Por favor, ingrese una temperatura válida.';
+                resTolerance.style.display = 'none';
+                return;
+            }
+
+            const T_Kelvin = tempCelsius + 273.15;
+            const R_Ohm = R_REF * Math.exp(B_BETA * (1 / T_Kelvin - 1 / T_REF_K));
+            const R_kOhm = R_Ohm / 1000;
+            
+            resistanceResult.textContent = `⚡ aprox. ${R_kOhm.toFixed(1)} kΩ`;
+
+            // Calcular y mostrar rango de tolerancia
+            const dR_percent = interpolate(T_DATA, DR_DATA, tempCelsius);
+            const dR_factor = dR_percent / 100;
+            resMin.textContent = `${(R_kOhm * (1 - dR_factor)).toFixed(1)} kΩ`;
+            resMax.textContent = `${(R_kOhm * (1 + dR_factor)).toFixed(1)} kΩ`;
+            resTolerance.style.display = 'flex';
+        });
+
+    </script>
+</body>
+</html>
